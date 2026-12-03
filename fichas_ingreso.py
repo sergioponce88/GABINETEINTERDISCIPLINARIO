@@ -663,7 +663,10 @@ def _tab_ficha(id_leg, cad, px, anio):
 
     # Anexo A — mapa corporal interactivo (fuera del formulario para ver la vista previa en vivo)
     st.markdown('##### Anexo “A” · Inspección externa  ·  marcá cada hallazgo')
+    # Siempre texto: si un valor quedó vacío (NaN/None) la columna pasa a numérica y st.data_editor
+    # rechaza las columnas de selección/texto (StreamlitAPIException).
     base = pd.DataFrame(g('hallazgos') or [], columns=['region', 'tipo', 'descripcion'])
+    base = base.astype(object).where(pd.notna(base), '').map(str).astype(object)
     c1, c2 = st.columns([1.25, 1])
     with c1:
         ed = st.data_editor(
@@ -675,8 +678,9 @@ def _tab_ficha(id_leg, cad, px, anio):
         st.caption('Agregá una fila por hallazgo (tatuaje, cicatriz, lunar, etc.). El número en el mapa es el N° de fila.')
         st.markdown(' '.join(f'<span style="color:{c};font-weight:700">● {t}</span>' for t, c in TIPOS_HALLAZGO.items()),
                     unsafe_allow_html=True)
-    hallazgos = [{'region': r['Región'], 'tipo': r['Tipo'], 'descripcion': r['Descripción'] or ''}
-                 for _, r in ed.iterrows() if r['Región'] in REGIONES]
+    _t = lambda v: '' if v is None or (isinstance(v, float) and pd.isna(v)) else str(v).strip()
+    hallazgos = [{'region': _t(r['Región']), 'tipo': _t(r['Tipo']) or 'Otro', 'descripcion': _t(r['Descripción'])}
+                 for _, r in ed.iterrows() if _t(r['Región']) in REGIONES]
     with c2:
         st.image(mapa_corporal(hallazgos, 520), use_container_width=True)
 
